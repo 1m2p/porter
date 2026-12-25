@@ -1,0 +1,25 @@
+schema_version = "1.0.0"
+
+# The id is permanent once published: changing it breaks updates for every
+# install.
+id = "porter"
+version = "1.0.0"
+name = "Porter"
+# extensions.blender.org rejects a tagline or a permission reason over 64
+# characters, or ending in punctuation.
+tagline = "Bring Figma designs into Blender as editable, animatable curves"
+maintainer = "Pit <porter@1m2p.dev>"
+type = "add-on"
+
+# The add-on itself runs on far older API; what needed 5.2 was the
+# Geometry Nodes asset (its Mesh Bevel node). That is gated at runtime
+# now (core/build/gn.py, _GN_MIN_BLENDER) and falls back to native
+# curve geometry, so the floor is the add-on's, not the asset's.
+blender_version_min = "4.2.0"
+
+license = ["SPDX:GPL-3.0-or-later"]
+
+tags = ["Import-Export"]
+
+[permissions]
+network = "Receive designs from Figma on this computer (localhost only)"

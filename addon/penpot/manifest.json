@@ -1,0 +1,10 @@
+{
+  "name": "Porter",
+  "description": "Transfer your Penpot designs to Blender as structured, animatable 3D geometry.",
+  "version": 2,
+  "code": "plugin.js",
+  "permissions": [
+    "content:read",
+    "allow:localstorage"
+  ]
+}

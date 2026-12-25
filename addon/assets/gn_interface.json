@@ -1,0 +1,517 @@
+{
+ "source": "addon/assets/Node-clean.blend (Blender 5.2), medido EN VIVO: grupo appendeado a una copia temporal y sondeado escribiendo inputs sobre una linea recta de 100 mm | 28 jul: defaults releidos del .blend en disco (Stroke width 0.1, Stroke depth 0.1, Resolution 32, Bevel Resolution 8). El volcado de 0.54.4 los tenia mal: se habia exportado desde una copia vieja cargada en memoria. | 29 jul: releido del .blend en disco (abierto en Blender y sin cambios sin guardar) tras un reorden de sockets del asset — Resolution sube por delante de Stroke rotation y los paneles llevan ahora una tira de guiones en la etiqueta. Los IDENTIFICADORES no se movieron, asi que el contrato del addon sigue intacto. | 4 ago (auditoria fase 1): la lista de sockets pasa a generarse con tools/dump_gn_interface.py leyendo el .blend en disco, y ya no se mantiene a mano. Faltaban 'Miter' (Socket_62, que el addon escribe desde la 0.68.0) y 'Spread' (Socket_63). El resto coincidia socket a socket.",
+ "canonical_group": "GN 2D-to-3D",
+ "support_groups": [
+  "Mesh to curve - Perimeter",
+  "Smooth by Angle",
+  "Curve to Tube"
+ ],
+ "notes": [
+  "SWITCHER solid/stroke: el menu 'Type' (Socket_46). Sustituye al truco de 0.42.0 de usar Stroke width como switcher; el ancho ahora solo dice lo ancho que es el barrido.",
+  "SECCION DEL TRAZO (27 jul): el barrido dejo de ser solo tubo. El menu 'Stroke' (Socket_56) elige Square o Round, y el asset trae Square por default. Con Square, el alto sale de 'Stroke depth' (Socket_58), que es una DISTANCIA en metros y es la altura TOTAL, igual que Extrude.",
+  "POR QUE EL ADDON ESCRIBE Stroke depth EN VEZ DE LINKARLO: si dentro del grupo Extrude alimentara la rama Stroke, Blender contaria ese input como 'en uso' con Type = Stroke y el panel [ Solid settings ] no desapareceria. Escribiendo el mismo numero desde Python el panel se oculta entero y ademas el valor queda editable por objeto.",
+  "'Width Scale' (Socket_37) y 'Depth Scale' (Socket_38) son los antiguos Stroke scale X/Y: multiplican la seccion y solo actuan sobre el perfil Round con Deform Stroke = Yes. Son experimentales (deformar el circulo), el addon no los escribe y su default es 1.",
+  "CAP ROUND SOBRE SECCION SQUARE, ASUMIDO POR PIT EL 29 JUL (explicacion completa en BACKLOG.md, seccion 'Asumido con conocimiento de causa'): extiende (width + depth)/pi por punta en vez de width/2. Que la profundidad entre en la formula es el fallo. Medido en linea de 100 mm con pluma 2 y depth 20: Flat 100,0 / Square 102,0 / Round 114,0. Se disfraza con los defaults del asset porque ahi width y depth son iguales. Causa localizada: dentro de Curve to Tube, frame 'Round Caps Custom Profile', el unico Divide entre 6.283185 saca el radio de la punta del PERIMETRO del perfil (correcto para un circulo, por eso la seccion Round no falla). Verificado que forzando ese valor a width/2 la punta sale exacta: la forma ya es correcta, solo el tamano esta mal. NO se toca Curve to Tube (norma de la sesion 38) ni se arregla desde el addon. Via candidata sin verificar: Caps Type = Custom con un medio disco propio.",
+  "El addon escribe: Type (46), Extrude (2), Bevel (3), Material (6), Subdivision (49), Fill Rule (53) y Miter (62) en todo objeto; y en los stroke-only ademas Stroke width (28), Stroke (56) = Square, Stroke depth (58) = 2 x extrude, Stroke Bevel (59) capado y Caps Type (32). Doce en total, mas el input Clip del grupo GN Clip, que es otro arbol. tests/test_gn_contract.py comprueba que los doce existen en esta lista.",
+  "MENUS: el valor que se escribe es el IDENTIFICADOR interno del item del enum, no su posicion en el desplegable. En Type coinciden (Solid=0, Stroke=1); en Caps Type NO, y por eso escribir 0..3 elegia el cap equivocado en 0.42.1.",
+  "Caps Type (Socket_32) integra el antiguo booleano Caps (Socket_31, ya fuera de la interface): items None=6, Flat=2, Round=3, Square=4, Custom=5. Square es un item real desde el arreglo del square cap. El addon nunca escribe None (stroke-linecap de SVG siempre tiene cap; butt = punta plana, no = tubo abierto).",
+  "Subdivision (Socket_49, menu Off=1 / On=0) y Sub-levels (Socket_12, antes 'Sub-div'): el asset ya los trae en Off y el addon lo escribe igual en cada objeto, porque subdividir redondearia cada esquina del diseno.",
+  "Shade Smooth (Socket_50) paso de booleano a menu (On=0 / Off=1). El addon no lo escribe: se queda en el default del asset con Smooth Angle 30 grados.",
+  "Bevel Profile (el Socket_9 de geometria) ELIMINADO: al estar sin conectar mantenia vivo y vacio el panel de Beveling, porque la inferencia de uso de Blender no puede descartar un socket sin links (medido 25 jul).",
+  "Defaults arreglados en el asset el 25 jul: Caps Type ya guarda None (6, antes un 1 que no era ningun item) y Subdivision guarda Off (1). El addon sigue escribiendo Subdivision Off en cada objeto como garantia.",
+  "Varios switchers que eran booleanos pasaron a menu (mas usable, y un menu SI oculta las opciones de la rama que no aplica, mientras un booleano solo las agrisa): 'Resample curve' (era el bool Socket_22, ahora el menu Socket_54), 'Resample' (era Socket_42, ahora Socket_55) y 'Fill Rule' (Socket_53, nuevo). Tambien reordeno los items de Subdivision y Shade Smooth para poner Off primero: cambia el orden del desplegable, NO los identificadores (Off=1 / On=0), asi que el contrato del addon no se mueve.",
+  "Set Material dentro del grupo: el addon alimenta el input Material (Socket_6) — decidido el 15 jul.",
+  "Sin input de Clip: el recorte se hornea en el parser desde 0.24.0.",
+  "UNIDADES: inputs en unidades de la escena, que son METROS con Unit Scale 1. Extrude = altura TOTAL (0.02 -> 20mm). El addon escribe 2x extrude_depth. El grupo centra la extrusion en el plano de la curva.",
+  "UNIT SCALE (Socket_66, float, default 1, oculto en el modificador), 23-12-2026: metros que mide una unidad de Blender. Lo pone tools/build_unit_scale.py, que ademas da unidad (Distance) a Extrude, Bevel y Merge by distance. El grupo multiplica por el la curva y las longitudes al entrar, trabaja en metros y divide al salir. El addon solo lo escribe si no es 1 (core/build/rescale.py).",
+  "API 5.2: los inputs se escriben via mod.properties.inputs['Socket_X']['value'] (mod['Socket_X'] lanza TypeError).",
+  "VERIFICADO en vivo (25 jul, sesion 39b): escribir los menus por identificador elige el item correcto — tres ports con butt/round/square dieron Caps Type 2/3/4 y anchos de 100 / 110 / 114, los mismos que declara Figma.",
+  "Fill Rule (Socket_53) es un socket del nodo Fill Curve de Blender (5.2 lo trae; el manual empaquetado aun no lo lista). MEDIDO EN VIVO con un anillo cuyos dos contornos giran igual: escribir 1 lo rellena macizo y 0 conserva el agujero, o sea 1 = Non-Zero y 0 = Even-Odd; un valor fuera de rango cae en Even-Odd. Desde 0.44.0 el addon lo escribe por objeto con el fill-rule que trae el path en el SVG (texto siempre Non-Zero).",
+  "MITER (Socket_62, bool, default False, 0.68.0): lo escribe el addon por objeto con clearance.needs_miter. Encendido, un valle concavo agudo sale limpio; en una forma sin valles agudos la destroza (un badge redondeado pasa de aguantar 4 mm a reventar con 1). El tope del bevel se calcula para el modo que se va a escribir, asi que los dos van juntos y no se puede tocar uno solo.",
+  "SPREAD (Socket_63, distancia, default 0.0001): input del Mesh Bevel. El addon NO lo escribe; entra con el default del asset.",
+  "LIMIT BEVEL (Socket_64, bool, default True), 22-12-2026: lo pone tools/build_clean_outline.py junto con el grupo «Porter - Clean Outline», delante del Fill Curve de los solidos. El grupo mide en vivo lo que aguanta la forma y aplica min(Bevel, eso, 45 % del Extrude), dejando plano al menos un 20 % de la cara de arriba (fijo por dentro, KEEP_FLAT en el script). El addon lo escribe en todo objeto, y tambien Smooth Angle (27): 40 grados con 3 segmentos de bevel, 30 con 6."
+ ],
+ "menu_items": {
+  "Socket_46": {
+   "name": "Type",
+   "node": "Menu Switch.001",
+   "items": [
+    {
+     "name": "Solid",
+     "identifier": 0
+    },
+    {
+     "name": "Stroke",
+     "identifier": 1
+    }
+   ]
+  },
+  "Socket_32": {
+   "name": "Caps Type",
+   "node": "Menu Switch.003 (Caps -> index)",
+   "items": [
+    {
+     "name": "None",
+     "identifier": 6
+    },
+    {
+     "name": "Flat",
+     "identifier": 2
+    },
+    {
+     "name": "Round",
+     "identifier": 3
+    },
+    {
+     "name": "Square",
+     "identifier": 4
+    },
+    {
+     "name": "Custom",
+     "identifier": 5
+    }
+   ]
+  },
+  "Socket_49": {
+   "name": "Subdivision",
+   "node": "Subdivision Menu",
+   "items": [
+    {
+     "name": "Off",
+     "identifier": 1
+    },
+    {
+     "name": "On",
+     "identifier": 0
+    }
+   ]
+  },
+  "Socket_50": {
+   "name": "Shade Smooth",
+   "node": "Shade Smooth",
+   "items": [
+    {
+     "name": "Off",
+     "identifier": 1
+    },
+    {
+     "name": "On",
+     "identifier": 0
+    }
+   ]
+  },
+  "_autorados_sin_escribir": "Resample curve (Socket_54) y Resample (Socket_55) son menus autorados en el asset el 25 jul y el addon NO los escribe: entran con el default del asset (0 los dos). Sus items salen de Menu Switch con Off=0/On=1 y No=0/Yes=1; si algun dia hay que escribirlos, leer los identificadores en vivo.",
+  "_builtin": "Fill Mode (Socket_25), Vertices/Edges (Socket_24), Resample Mode (Socket_43), UV Smooth (Socket_16) y Boundary Smooth (Socket_17) son menus de nodos de Blender (Fill Curve, Mesh Bevel, Resample Curve, Subdivision Surface): sus valores son los del enum del nodo, no items autorados. El addon no los escribe.",
+  "Socket_53": {
+   "name": "Fill Rule",
+   "node": "input del nodo Fill Curve de Blender",
+   "items": [
+    {
+     "name": "Even-Odd",
+     "identifier": 0
+    },
+    {
+     "name": "Non-Zero",
+     "identifier": 1
+    }
+   ]
+  },
+  "Socket_56": {
+   "name": "Stroke (seccion del trazo)",
+   "node": "Menu Switch.004",
+   "items": [
+    {
+     "name": "Square",
+     "identifier": 0
+    },
+    {
+     "name": "Round",
+     "identifier": 1
+    }
+   ]
+  },
+  "Socket_61": {
+   "name": "Deform Stroke",
+   "node": "Menu Switch.005",
+   "items": [
+    {
+     "name": "No",
+     "identifier": 0
+    },
+    {
+     "name": "Yes",
+     "identifier": 1
+    }
+   ]
+  }
+ },
+ "groups": {
+  "GN 2D-to-3D": {
+   "interface": [
+    {
+     "panel": null,
+     "name": "Geometry",
+     "identifier": "Socket_1",
+     "in_out": "OUTPUT",
+     "socket_type": "NodeSocketGeometry"
+    },
+    {
+     "panel": null,
+     "name": "Geometry",
+     "identifier": "Socket_0",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketGeometry"
+    },
+    {
+     "panel": null,
+     "name": "Type",
+     "identifier": "Socket_46",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": null,
+     "name": "Unit Scale",
+     "identifier": "Socket_66",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloat",
+     "default": 1.0
+    },
+    {
+     "panel": "[ Solid settings] ----------",
+     "name": "Extrude",
+     "identifier": "Socket_2",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.01
+    },
+    {
+     "panel": "[ Solid settings] ----------",
+     "name": "Fill Mode",
+     "identifier": "Socket_25",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": "[ Solid settings] ----------",
+     "name": "Fill Rule",
+     "identifier": "Socket_53",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 1
+    },
+    {
+     "panel": "[ Solid settings] ----------",
+     "name": "Resample curve",
+     "identifier": "Socket_54",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": "[ Solid settings] ----------",
+     "name": "Count",
+     "identifier": "Socket_20",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketInt",
+     "default": 48
+    },
+    {
+     "panel": "[ Solid settings] ----------",
+     "name": "Merge by distance",
+     "identifier": "Socket_5",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.0
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Bevel",
+     "identifier": "Socket_3",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.001
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Limit Bevel",
+     "identifier": "Socket_64",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketBool",
+     "default": true
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Bevel Segments",
+     "identifier": "Socket_4",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketInt",
+     "default": 6
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Miter",
+     "identifier": "Socket_62",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketBool",
+     "default": false
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Spread",
+     "identifier": "Socket_63",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.0001
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Bevel Angle",
+     "identifier": "Socket_23",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloat",
+     "default": 30.0
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Bevel Shape",
+     "identifier": "Socket_8",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatFactor",
+     "default": 0.5
+    },
+    {
+     "panel": "[ Beveling settings ] ----------",
+     "name": "Vertices/Edges",
+     "identifier": "Socket_24",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 1
+    },
+    {
+     "panel": "[ Spline settings ] ----------",
+     "name": "Spline Resample",
+     "identifier": "Socket_55",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": "[ Spline settings ] ----------",
+     "name": "Resample Mode",
+     "identifier": "Socket_43",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 4
+    },
+    {
+     "panel": "[ Spline settings ] ----------",
+     "name": "Spline resolution",
+     "identifier": "Socket_44",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketInt",
+     "default": 8
+    },
+    {
+     "panel": "[ Spline settings ] ----------",
+     "name": "Resample Length",
+     "identifier": "Socket_45",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.1
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Stroke",
+     "identifier": "Socket_56",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Stroke width",
+     "identifier": "Socket_28",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.1
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Stroke depth",
+     "identifier": "Socket_58",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.1
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Resolution",
+     "identifier": "Socket_30",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketInt",
+     "default": 32
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Stroke rotation",
+     "identifier": "Socket_39",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatAngle",
+     "default": 0.0
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Stroke Bevel",
+     "identifier": "Socket_59",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatDistance",
+     "default": 0.0
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Bevel Resolution",
+     "identifier": "Socket_60",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketInt",
+     "default": 8
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Caps Type",
+     "identifier": "Socket_32",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 6
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Caps Resolution",
+     "identifier": "Socket_33",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketInt",
+     "default": 12
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Caps Start",
+     "identifier": "Socket_34",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketObject"
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Caps End",
+     "identifier": "Socket_35",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketObject"
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Deform Stroke",
+     "identifier": "Socket_61",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Width Scale",
+     "identifier": "Socket_37",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloat",
+     "default": 1.0
+    },
+    {
+     "panel": "[ Stroke settings ] ----------",
+     "name": "Depth Scale",
+     "identifier": "Socket_38",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloat",
+     "default": 1.0
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Material",
+     "identifier": "Socket_6",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMaterial"
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Subdivision",
+     "identifier": "Socket_49",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 1
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Sub-levels",
+     "identifier": "Socket_12",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketInt",
+     "default": 1
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Edge Crease",
+     "identifier": "Socket_13",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatFactor",
+     "default": 0.0
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Vertex Crease",
+     "identifier": "Socket_15",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatFactor",
+     "default": 0.0
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "UV Smooth",
+     "identifier": "Socket_16",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 4
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Boundary Smooth",
+     "identifier": "Socket_17",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Shade Smooth",
+     "identifier": "Socket_50",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketMenu",
+     "default": 0
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Smooth Angle",
+     "identifier": "Socket_27",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketFloatAngle",
+     "default": 0.523599
+    },
+    {
+     "panel": "[ General settings ] ----------",
+     "name": "Ignore Sharpness",
+     "identifier": "Socket_51",
+     "in_out": "INPUT",
+     "socket_type": "NodeSocketBool",
+     "default": true
+    }
+   ]
+  }
+ }
+}

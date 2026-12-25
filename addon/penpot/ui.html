@@ -1,0 +1,399 @@
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Inter, -apple-system, "Helvetica Neue", sans-serif;
+    background: #1e1e1e; color: #e8e8e8;
+    padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    min-height: 100vh;
+  }
+
+  /* --- collapsible sections with the title on the border --- */
+  details {
+    border: 1px solid #333; border-radius: 8px;
+    padding: 14px 10px 10px; position: relative; margin-top: 5px;
+  }
+  details:not([open]) { padding: 8px 10px; }
+  summary {
+    position: absolute; top: -7px; left: 10px;
+    background: #1e1e1e; padding: 0 5px;
+    display: flex; align-items: center; gap: 4px;
+    font-size: 10px; color: #999; text-transform: uppercase; letter-spacing: .8px;
+    cursor: pointer; user-select: none; list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before {
+    content: ""; width: 0; height: 0; flex: none;
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 5px solid #999; transition: transform .15s;
+  }
+  details:not([open]) summary::before { transform: rotate(-90deg); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 10px; margin-bottom: 8px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+
+  label.num { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #bbb; }
+  .lbl { display: flex; align-items: center; gap: 4px; }
+  input[type=number] {
+    width: 100%; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid transparent; background: #2c2c2c;
+    color: #e8e8e8; font-size: 12px; outline: none;
+  }
+  input[type=number]:hover { background: #333; }
+  input[type=number]:focus { border-color: #0d99ff; background: #2c2c2c; }
+  .note { grid-column: span 2; font-size: 10px; color: #777; line-height: 1.5; }
+  /* Live scale hint: second column of the Scale row, same type size and
+     baseline as the number inputs next to it */
+  .hint {
+    align-self: end; padding: 6px 0; font-size: 12px; color: #777;
+    line-height: 1.2; white-space: nowrap;
+  }
+  .span2 { grid-column: span 2; }
+
+  /* --- custom tooltips (native title doesn't render in the plugin iframe) --- */
+  .info {
+    position: relative; display: inline-flex; flex: none;
+    color: #666; cursor: help;
+  }
+  .info:hover { color: #bbb; }
+  .info::after {
+    content: attr(data-tip);
+    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+    width: 168px; background: #000; color: #ddd;
+    font-size: 10px; line-height: 1.45; text-align: left; text-transform: none;
+    letter-spacing: 0; padding: 6px 8px; border-radius: 6px;
+    opacity: 0; pointer-events: none; transition: opacity .1s; z-index: 30;
+  }
+  .info:hover::after { opacity: 1; }
+
+  /* --- toggles --- */
+  .row { display: flex; align-items: center; gap: 10px; }
+  .sep { border-top: 1px solid #333; margin: 2px 0; }
+  .blockhead { font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+               color: #777; margin: 4px 0 -2px; }
+  .row span { font-size: 11px; color: #bbb; }
+  .sw { position: relative; width: 30px; height: 17px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw i {
+    position: absolute; inset: 0; background: #3a3a3a; border-radius: 17px;
+    transition: .15s; cursor: pointer;
+  }
+  .sw i:before {
+    content: ""; position: absolute; width: 13px; height: 13px; left: 2px; top: 2px;
+    background: #999; border-radius: 50%; transition: .15s;
+  }
+  .sw input:checked + i { background: #0d99ff; }
+  .sw input:checked + i:before { transform: translateX(13px); background: #fff; }
+
+  /* --- buttons --- */
+  button.action {
+    width: 100%; padding: 14px 16px; border-radius: 10px; border: 0;
+    font-size: 15px; font-weight: 700; letter-spacing: .3px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    flex: none;
+  }
+  button.action svg { width: 16px; height: 16px; flex: none; }
+  #transfer { background: #0d99ff; color: #fff; margin-top: 24px; }
+  /* Botón + toggle son UN bloque. Ojo: el body es flex con gap 12px,
+     los margins se SUMAN a ese gap. */
+  #overwrite_row { margin-top: 4px; margin-bottom: 24px; }
+  #transfer:hover { background: #0b87e0; }
+  #update { background: transparent; color: #bbb; border: 1px solid #ff7b72; }
+  #update:hover { color: #ff7b72; }
+  button:disabled { opacity: .45; cursor: wait; }
+  .warn { font-size: 10px; color: #777; line-height: 1.45; margin-top: -6px; margin-bottom: 24px; }
+
+  #status {
+    font-size: 11px; line-height: 1.45; padding: 8px 10px; border-radius: 8px;
+    background: #2a2a2a; white-space: pre-wrap; color: #bbb;
+    border: 1px solid transparent;
+  }
+  #status.ok { color: #0d99ff; }
+  #status.err { color: #ff7b72; }
+  #status.attn { border-color: #ff7b72; }
+
+  #reset {
+    align-self: center; background: none; border: none; color: #777;
+    font-size: 10px; cursor: pointer; text-decoration: underline; padding: 2px;
+  }
+  #reset:hover { color: #bbb; }
+
+  #grip { position: fixed; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; z-index: 10; }
+  #grip::after {
+    content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px;
+    border-right: 2px solid #555; border-bottom: 2px solid #555;
+  }
+</style>
+
+<details open>
+  <summary>Scale</summary>
+  <div class="grid">
+    <label class="num">Scale
+      <input type="number" id="scale" step="1" min="0"></label>
+    <div class="hint" id="scale_note">1px = 1mm</div>
+  </div>
+</details>
+
+<details open>
+  <summary>Geometry</summary>
+  <div class="grid" style="row-gap: 16px;">
+    <label class="num">Extrude
+      <input type="number" id="extrude" step="0.5" min="0"></label>
+    <label class="num">Bevel
+      <input type="number" id="bevel" step="0.1" min="0"></label>
+    <label class="num"><span class="lbl">Text bevel
+        <span class="info" data-tip="Bevel for text only. Type is dense geometry at its own scale — it usually wants a smaller bevel than shapes, or none (0).">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span>
+      <input type="number" id="text_bevel" step="0.1" min="0"></label>
+  </div>
+  <div class="grid" style="margin-top: 16px;">
+    <label class="num"><span class="lbl">Offset
+        <span class="info" data-tip="Depth step per stacking level: a shape only rises above shapes it overlaps, so side-by-side elements share the same depth.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span>
+      <input type="number" id="internal_offset" step="0.01"></label>
+    <label class="num"><span class="lbl">Text offset
+        <span class="info" data-tip="Depth step for text over its container, instead of the internal offset: type usually reads better flat while shapes separate. The bevel is added on top, so shapes never sink into their own rounding.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span>
+      <input type="number" id="text_offset" step="0.01" min="0"></label>
+  </div>
+</details>
+
+<details open>
+  <summary>Options</summary>
+  <div class="rows">
+    <div class="row"><label class="sw"><input type="checkbox" id="use_geometry_nodes"><i></i></label>
+      <span class="lbl">Use Geometry Nodes
+        <span class="info" data-tip="Build the 3D with a Geometry Nodes modifier instead of native curve extrude. The curve stays clean and editable; depth, bevel and more stay adjustable live in Blender's modifier panel. Needs Blender 5.2+; older versions fall back to native curves automatically. Off = native curve fallback, where beveled shapes grow slightly beyond the design.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span></div>
+    <div class="sep"></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="create_materials"><i></i></label>
+      <span>Create materials</span></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="create_parent"><i></i></label>
+      <span>Create empty parent</span></div>
+    <div class="sep"></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="convert_text"><i></i></label>
+      <span class="lbl">Outline text
+        <span class="info" data-tip="Convert text to vector shapes in Figma before the transfer: exact metrics, no font needed in Blender. Off = text stays live and editable.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span></div>
+    <div class="sep"></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="layer_collections"><i></i></label>
+      <span class="lbl">Layers as collections
+        <span class="info" data-tip="Rebuild the layer structure in Blender's outliner: a layer that groups more than one shape and has a real name becomes its own collection, so a button or a card can be selected, moved and animated as a unit. Wrapper layers lend their name to what's inside without adding a level. Off = every object of a screen sits flat in one collection.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="adaptive_resolution"><i></i></label>
+      <span class="lbl">Adaptive resolution
+        <span class="info" data-tip="Put the control points where the curve needs them. A curved segment is subdivided until it is smooth; the straight sides beside it are left alone. This is exact, so the shape does not move at all. Off = the points arrive exactly as the design drew them, and Blender's own resolution has to serve the whole outline at once, which subdivides straight runs for nothing and makes the bevel fold on shapes with a tight curve.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="keep_text_block"><i></i></label>
+      <span class="lbl">Keep text block as one object
+        <span class="info" data-tip="Bring each text layer in as a single object. Off = one object per character, named in reading order, which is what you want when you are porting typography rather than a screen. Counters travel with the letter that owns them, so an o keeps its hole.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="groups_as_one"><i></i></label>
+      <span>Join as one object</span></div>
+    <div class="sep"></div>
+    <div class="blockhead">Performance</div>
+    <div class="row"><label class="sw"><input type="checkbox" id="optimize_small_text"><i></i></label>
+      <span class="lbl">Decrease resolution in small texts
+        <span class="info" data-tip="Lower the tessellation of small text to gain viewport performance. Imperceptible in medium and long shots, but better left off for close-ups, where the outlines would show their angles.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="keep_overflow"><i></i></label>
+      <span class="lbl">Keep overflow
+        <span class="info" data-tip="Keep what a frame with Clip content hides, so you can slide it under the mask and animate a scroll. Off = the hidden parts are never created: much lighter and faster in the viewport, and you would re-port to get them back.">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </span></span></div>
+  </div>
+</details>
+
+<button class="action" id="transfer">Port it
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+</button>
+<div class="row" id="overwrite_row"><label class="sw"><input type="checkbox" id="overwrite_port"><i></i></label>
+  <span class="lbl">Replace previous port
+    <span class="info" data-tip="Replaces the previous port of these frames. The geometry is rebuilt from Figma; the empty keeps its position, animation and constraints, and your material tweaks and anything you added to the collection stay. Changes to individual objects are lost. You can undo it.">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+    </span></span></div>
+
+
+<div id="status"></div>
+<button id="reset">Reset all settings</button>
+<div id="grip"></div>
+
+<script>
+  // The UI is served BY the Blender listener, so the endpoint is our own
+  // origin: no CORS, and the port is always right by construction.
+  const ENDPOINT = "/import";
+  // v2: Extrude is the whole thickness of a shape; in v1 it was half of it.
+  const SETTINGS_KEY = "push-to-blender.settings.v2";
+  const PANEL_KEY = "push-to-blender.panel";
+  const NUMS = ["scale", "extrude", "bevel", "text_bevel", "internal_offset", "text_offset"];
+  const BOOLS = ["convert_text", "optimize_small_text", "keep_overflow", "create_materials", "layer_collections", "keep_text_block", "adaptive_resolution", "groups_as_one", "create_parent", "use_geometry_nodes", "overwrite_port"];
+  const DEFAULT_MSG = "Pick the shapes you want to port to Blender 🚀";
+
+  // Same defaults as the Figma plugin. Geometry values are in "scale units":
+  // with scale=1 (1px=1mm) an Extrude of 25 means 25mm.
+  const DEFAULT_SETTINGS = {
+    scale: 1.0,
+    extrude: 25.0,
+    bevel: 2.0,
+    text_bevel: 0.0,
+    internal_offset: 2.0,
+    text_offset: 0.05,
+    convert_text: true,
+    optimize_small_text: true,  // default ON
+    keep_overflow: false,       // default OFF
+    create_materials: true,
+    layer_collections: true,   // default ON
+    keep_text_block: true,
+    adaptive_resolution: true,
+    groups_as_one: false,
+    create_parent: true,
+    use_geometry_nodes: true,  // default ON; off = native
+                               // curve fallback, silhouette grows with bevel
+    overwrite_port: false,
+  };
+
+  const status = document.getElementById("status");
+  const btnTransfer = document.getElementById("transfer");
+  const el = (id) => document.getElementById(id);
+
+  function show(msg, cls) { status.textContent = msg; status.className = cls || ""; }
+  function busy(state) { btnTransfer.disabled = state; }
+  show(DEFAULT_MSG);
+
+  function readSettings() {
+    const s = {};
+    for (const id of NUMS) s[id] = parseFloat(el(id).value) || 0;
+    for (const id of BOOLS) s[id] = el(id).checked;
+    return s;
+  }
+  function applySettings(s) {
+    for (const id of NUMS) el(id).value = s[id];
+    for (const id of BOOLS) el(id).checked = !!s[id];
+    updateScaleNote();
+  }
+
+  // Live scale hint: reacts to what the user types (1 -> "1px = 1mm",
+  // 23 -> "1px = 23mm"). Fractions keep up to 3 decimals, trailing
+  // zeros trimmed, so 0.5 reads "0.5mm" and not "0.500mm".
+  function updateScaleNote() {
+    const v = parseFloat(el("scale").value);
+    const n = (!isFinite(v) || v <= 0) ? 1 : v;
+    const txt = Math.round(n * 1000) / 1000;
+    el("scale_note").textContent =
+      "1px = " + txt + "mm";
+  }
+  el("scale").addEventListener("input", updateScaleNote);
+  function loadSettings() {
+    try {
+      return Object.assign({}, DEFAULT_SETTINGS,
+        JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
+    } catch (err) {
+      return Object.assign({}, DEFAULT_SETTINGS);
+    }
+  }
+  function persist() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(readSettings())); }
+    catch (err) { /* storage unavailable: settings just don't persist */ }
+  }
+  applySettings(loadSettings());
+  for (const id of [...NUMS, ...BOOLS]) el(id).addEventListener("change", persist);
+
+  // UI settings -> payload settings (absolute mm, the contract with Blender).
+  function payloadSettings(s) {
+    const scale = s.scale > 0 ? s.scale : 1.0;
+    return {
+      scale_mm_per_unit: scale,
+      extrude_mm: s.extrude * scale / 2,  // what Blender extrudes to each side
+      bevel_mm: s.bevel * scale,
+      text_bevel_mm: (s.text_bevel || 0) * scale,
+      shape_offset_mm: s.internal_offset * scale,
+      text_offset_mm: (s.text_offset || 0) * scale,
+      editable_text: !s.convert_text,
+      optimize_small_text: !!s.optimize_small_text,
+      keep_overflow: !!s.keep_overflow,
+      create_materials: s.create_materials,
+      layer_collections: !!s.layer_collections,
+      keep_text_block: !!s.keep_text_block,
+      adaptive_resolution: !!s.adaptive_resolution,
+      groups_as_one: s.groups_as_one,
+      create_parent: s.create_parent,
+      use_geometry_nodes: !!s.use_geometry_nodes,
+      replace_existing: !!s.overwrite_port,
+    };
+  }
+
+  function push() {
+    busy(true);
+    show("Exporting…");
+    parent.postMessage({ type: "push" }, "*");
+  }
+  btnTransfer.onclick = () => push();
+
+  document.getElementById("reset").onclick = () => {
+    try { localStorage.removeItem(SETTINGS_KEY); } catch (err) { /* noop */ }
+    applySettings(Object.assign({}, DEFAULT_SETTINGS));
+    show("Settings reset to defaults.");
+  };
+
+  const grip = document.getElementById("grip");
+  grip.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const w = ev.clientX + 6, h = ev.clientY + 6;
+      parent.postMessage({ type: "resize", w: w, h: h }, "*");
+      try { localStorage.setItem(PANEL_KEY, JSON.stringify({ w: w, h: h })); }
+      catch (err) { /* noop */ }
+    };
+    const up = () => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+  });
+  try {
+    const p = JSON.parse(localStorage.getItem(PANEL_KEY) || "null");
+    if (p && p.w && p.h) parent.postMessage({ type: "resize", w: p.w, h: p.h }, "*");
+  } catch (err) { /* noop */ }
+
+  onmessage = async (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== "object") return;
+
+    if (msg.type === "working") { show(msg.message); return; }
+    if (msg.type === "error") {
+      if (msg.code === "no-selection") {
+        show(DEFAULT_MSG, "attn"); // red border — a silent no-op goes unnoticed
+      } else {
+        show(msg.message, "err");
+      }
+      busy(false);
+      return;
+    }
+
+    if (msg.type === "payload") {
+      show("Sending to Blender…");
+      msg.payload.settings = payloadSettings(readSettings());
+      try {
+        const res = await fetch(ENDPOINT, { method: "POST", body: JSON.stringify(msg.payload) });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        let text = "🙌 “" + msg.payload.name + "” ported.";
+        if (msg.skipped && msg.skipped.length) text += "\nSkipped: " + msg.skipped.join(", ");
+        show(text, "ok");
+      } catch (err) {
+        show("Could not reach Blender.\nIs Blender open with the add-on enabled?\n(" + err.message + ")", "err");
+      }
+      busy(false);
+    }
+  };
+</script>
