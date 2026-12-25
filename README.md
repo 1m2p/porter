@@ -6,15 +6,15 @@ From Figma to Blender in one click, and free.
 
 Select your frames, "port it!" and voilà: they're in Blender, with their geometry, their materials and their layers.
 
-## [Download Porter](https://github.com/1m2p/porter/releases/latest/download/porter.zip)
+## [Download Porter](https://github.com/1m2p/porter/releases/latest)
 
-No account, no email. Also on [Gumroad](https://1m2p.gumroad.com/l/porter).
+The Porter zip is under **Assets**. No account, no email. Also on [Gumroad](https://1m2p.gumroad.com/l/porter).
 
 ## Install
 
 1. In Blender, go to **Edit › Preferences › Get Extensions**.
 2. Open the arrow menu at the top right and click **Install from Disk**.
-3. Choose `porter.zip`. Don't unzip it.
+3. Choose the zip. Don't unzip it.
 
 Stuck? See the [guide](https://porter.1m2p.dev/guide).
 
