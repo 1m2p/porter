@@ -330,6 +330,25 @@ def _batch_remove(ids):
         bpy.data.batch_remove(ids)
 
 
+def _restart_rendered_views() -> None:
+    """Make every view in Rendered start from scratch on its next draw.
+
+    Cycles keeps its own copy of the scene while a view is in Rendered. An
+    Update removes the old port and builds the new one with no draw in between,
+    and some new objects came out wearing the geometry of a removed one until
+    the user went to Solid and back (26-12-2026). Leaving Rendered throws that
+    copy away; returning within the same tick means Solid is never seen."""
+    wm = getattr(bpy.context, "window_manager", None)
+    for window in getattr(wm, "windows", None) or []:
+        for area in window.screen.areas:
+            if area.type != 'VIEW_3D':
+                continue
+            shading = area.spaces.active.shading
+            if shading.type == 'RENDERED':
+                shading.type = 'SOLID'
+                shading.type = 'RENDERED'
+
+
 def _mark_port(col, key: str) -> None:
     """Identity of a port's collection, and when it was built: with several
     copies of one design in the file, Update takes the last one."""
@@ -1053,6 +1072,7 @@ class _Builder(_MaterialsMixin, _CurvesMixin, _ImagesMixin, _TextMixin):
         # keep the user's transformed null alive
         self._rescue_null(col, key)
 
+        _restart_rendered_views()
         # The whole tree is gathered and removed IN ONE GO. One at a time cost
         # 8.05 ms per object in a 900-object scene (measured directly),
         # because every `remove` remaps references across the whole file:
